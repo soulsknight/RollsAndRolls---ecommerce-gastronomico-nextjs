@@ -1,0 +1,300 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-fg: var(--color-primary-foreground);
+  --color-primary-text: var(--color-primary-text);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-hover: var(--color-secondary-hover);
+  --color-secondary-fg: var(--color-secondary-foreground);
+  --color-secondary-text: var(--color-secondary-text);
+  --color-accent: var(--color-accent);
+  --color-accent-fg: var(--color-accent-foreground);
+  --color-accent-text: var(--color-accent-text);
+  --color-bg-main: var(--bg-main);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-text-main: var(--text-main);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border-color);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-heading);
+  --font-handwritten: var(--font-caveat);
+  --font-marker: var(--font-marker);
+  --font-gang: var(--font-gang);
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces & Text (Light Default — WCAG 2.1 AA) */
+  --bg-main: #f4f6f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e6ecea;
+  --text-main: #111514;
+  --text-muted: #4d5956;
+  --text-red: #c8141a;
+  --border-color: #cfd8d5;
+
+  /* Brand Tokens (Overridden dynamically via buildTenantThemeVars) */
+  --color-primary: #df171e;
+  --brand-primary: var(--color-primary);
+  --color-accent-red: var(--color-primary);
+  --color-primary-hover: #b81218;
+  --color-primary-foreground: #ffffff;
+  --color-primary-text: #c8141a;
+
+  --color-secondary: #141414;
+  --brand-secondary: var(--color-secondary);
+  --color-secondary-hover: #2a2a2a;
+  --color-secondary-light: #141414;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-text: #141414;
+
+  --color-accent: #f59e0b;
+  --color-accent-foreground: #111514;
+  --color-accent-text: #92400e;
+
+  /* Semantic Status Tokens */
+  --color-success: #005c48;
+  --color-success-bg: rgba(0, 107, 84, 0.12);
+  --color-warning: #92400e;
+  --color-warning-bg: rgba(245, 158, 11, 0.16);
+  --color-danger: #991b1b;
+  --color-danger-bg: rgba(185, 28, 28, 0.12);
+
+  /* Branch Popover Tokens */
+  --branch-popover-bg: #ffffff;
+  --branch-popover-border: #d97706;
+  --branch-popover-text: #111514;
+  --branch-popover-badge-bg: #fbbf24;
+  --branch-popover-badge-fg: #111514;
+  --branch-popover-badge-border: #d97706;
+  --branch-popover-close-fg: #4d5956;
+  --branch-popover-close-hover-bg: #e6ecea;
+  --branch-popover-shadow: 0 10px 26px rgba(17, 21, 20, 0.16);
+
+  /* Storefront Dark Chrome & Hero Stage Tokens */
+  --chrome-bg: #111214;
+  --chrome-bg-alpha: rgba(17, 18, 20, 0.95);
+  --chrome-accent-pin: color-mix(in srgb, var(--color-primary) 62%, #ffffff);
+  --chrome-focus-ring: color-mix(in srgb, var(--color-primary) 55%, #ffffff);
+  --hero-stage-bg: #0a0a0c;
+  --hero-stage-gradient: radial-gradient(
+    ellipse 85% 75% at 50% 25%,
+    #1d1e23 0%,
+    #111216 55%,
+    #08080a 100%
+  );
+  --hero-status-open: #34d399;
+  --hero-status-open-bg: rgba(16, 185, 129, 0.14);
+  --hero-status-open-border: rgba(52, 211, 153, 0.35);
+  --hero-status-closed: #ff6b70;
+  --hero-status-closed-bg: rgba(223, 23, 30, 0.18);
+  --hero-status-closed-border: rgba(255, 107, 112, 0.42);
+  --hero-warning-text: #fcd34d;
+  --hero-warning-bg: rgba(245, 158, 11, 0.16);
+  --hero-warning-border: rgba(251, 191, 36, 0.38);
+
+  /* Slogan Stroke & Shadows */
+  --brand-stroke-from: rgba(245, 158, 11, 0.38);
+  --brand-stroke-to: rgba(223, 23, 30, 0.28);
+  --shadow-sm: 0 2px 8px rgba(17, 21, 20, 0.06);
+  --shadow-md: 0 8px 24px rgba(17, 21, 20, 0.1);
+  --shadow-lg: 0 18px 40px rgba(17, 21, 20, 0.16);
+  --shadow-primary: 0 6px 20px rgba(223, 23, 30, 0.24);
+
+  /* Fonts & Layout Metrics */
+  --font-body: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
+  --header-height: 69px;
+  --sticky-scroll-offset: 148px;
+  --container-max: 1240px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 9999px;
+
+  --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (max-width: 639px) {
+  :root {
+    --header-height: 98px;
+    --sticky-scroll-offset: 204px;
+  }
+}
+
+[data-theme='dark'],
+.dark {
+  color-scheme: dark;
+
+  --bg-main: #0f1112;
+  --bg-surface: #171a1c;
+  --bg-elevated: #22262a;
+  --text-main: #ffffff;
+  --text-muted: #a1a8ae;
+  --text-red: #ff6b70;
+  --border-color: #2c3237;
+
+  --color-primary: #df171e;
+  --color-primary-hover: #b81218;
+  --color-primary-foreground: #ffffff;
+  --color-primary-text: #ff6b70;
+
+  --color-secondary: #141414;
+  --color-secondary-hover: #2a2a2a;
+  --color-secondary-light: #e5e7eb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-text: #e5e7eb;
+
+  --color-accent: #f59e0b;
+  --color-accent-foreground: #111514;
+  --color-accent-text: #fbbf24;
+
+  --color-success: #34d399;
+  --color-success-bg: rgba(0, 155, 122, 0.16);
+  --color-warning: #f59e0b;
+  --color-warning-bg: rgba(245, 158, 11, 0.15);
+  --color-danger: #fca5a5;
+  --color-danger-bg: rgba(248, 113, 113, 0.15);
+
+  --branch-popover-bg: #171a1c;
+  --branch-popover-border: #d97706;
+  --branch-popover-text: #ffffff;
+  --branch-popover-badge-bg: #f59e0b;
+  --branch-popover-badge-fg: #111514;
+  --branch-popover-badge-border: #fbbf24;
+  --branch-popover-close-fg: #a1a8ae;
+  --branch-popover-close-hover-bg: #22262a;
+  --branch-popover-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+
+  --brand-stroke-from: rgba(245, 158, 11, 0.34);
+  --brand-stroke-to: rgba(255, 107, 112, 0.3);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
+  --shadow-primary: 0 6px 20px rgba(223, 23, 30, 0.35);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+  }
+}
+
+.skip-to-content-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 120;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: var(--shadow-lg);
+  transition: top var(--transition-fast);
+}
+
+.skip-to-content-link:focus-visible {
+  top: 16px;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--color-primary-text);
+  outline-offset: 2px;
+}
+
+@keyframes cart-badge-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 80mm Thermal Kitchen Ticket Print Rules */
+.kitchen-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+
+  body[data-print-ticket-active='true'] {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-print-ticket-active='true'] > *:not(#kitchen-print-ticket) {
+    display: none !important;
+  }
+
+  body[data-print-ticket-active='true'] #kitchen-print-ticket {
+    display: block !important;
+    width: 76mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body[data-print-ticket-active='true'] .thermal-ticket-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

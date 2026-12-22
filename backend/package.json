@@ -1,0 +1,68 @@
+{
+  "name": "sushi-store-backend",
+  "version": "1.0.0",
+  "description": "Backend E-commerce Full-Stack de Sushi (Chile) con Express, Prisma, Google OAuth2, Mercado Pago y Transbank Webpay Plus",
+  "main": "server.js",
+  "scripts": {
+    "start": "tsx server.js",
+    "dev": "tsx watch server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"src/**/*.{js,ts}\" \"server.js\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:status": "prisma migrate status",
+    "prisma:seed": "node prisma/seed.js",
+    "provision:tenant": "tsx scripts/provisionTenant.ts",
+    "install:dedicated": "tsx scripts/installDedicated.ts",
+    "test:isolation": "tsx --test src/modules/tenants/__tests__/tenantIsolation.test.ts",
+    "test:auth": "tsx --test src/modules/auth/__tests__/iamSecurity.test.ts",
+    "test:catalog": "tsx --test src/modules/catalog/__tests__/catalogStorage.test.ts",
+    "test:orders": "tsx --test src/modules/orders/__tests__/ordersModule.test.ts src/modules/orders/__tests__/orderStream.test.ts src/modules/orders/__tests__/orderRealtime.e2e.test.ts src/modules/orders/__tests__/ordersDb.test.ts",
+    "test:integrations": "tsx --test src/modules/payments/__tests__/integrationsDte.test.ts",
+    "test": "tsx --test src/modules/tenants/__tests__/tenantIsolation.test.ts src/modules/tenants/__tests__/provisioning.test.ts src/modules/tenants/__tests__/dedicatedMode.test.ts src/modules/tenants/__tests__/installDedicated.test.ts src/modules/auth/__tests__/iamSecurity.test.ts src/modules/auth/__tests__/mustChangePassword.test.ts src/modules/catalog/__tests__/catalogStorage.test.ts src/modules/payments/__tests__/integrationsDte.test.ts src/modules/orders/__tests__/ordersModule.test.ts src/modules/orders/__tests__/orderStream.test.ts src/modules/orders/__tests__/orderRealtime.e2e.test.ts src/modules/orders/__tests__/ordersDb.test.ts"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "google-auth-library": "^9.14.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mercadopago": "^3.6.2",
+    "nodemailer": "^6.9.16",
+    "resend": "^4.0.1",
+    "transbank-sdk": "^5.0.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "prisma": "^5.22.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

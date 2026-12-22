@@ -1,0 +1,653 @@
+// Esquema completo de base de datos PostgreSQL (Supabase) - SaaS Multi-Tenant & Multi-Sucursal
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  TRIAL
+  SUSPENDED
+}
+
+enum Role {
+  PLATFORM_ADMIN // Equipo MountainCorp SpA (acceso exclusivo a /api/platform/*)
+  TENANT_ADMIN   // Dueño/gerente de la marca cliente (todas las sucursales de su tenantId)
+  BRANCH_ADMIN   // Jefe de local (solo su branchId dentro de su tenantId)
+  STAFF          // Operador de tienda / caja manual / KDS (solo su branchId, sin finanzas ni config global)
+  KDS_OPERATOR   // Operador KDS / cocina (mismo nivel operativo que STAFF)
+  CLIENT         // Comprador final aislado por [tenantId, email]
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum DeliveryType {
+  PICKUP
+  DELIVERY
+}
+
+enum PaymentMethod {
+  MERCADOPAGO
+  TRANSBANK
+  EFECTIVO
+  DEBITO
+  CREDITO
+  TRANSFERENCIA
+  CASH        // Legacy (migrado a EFECTIVO)
+  DEBIT_CARD  // Legacy (migrado a DEBITO)
+  TRANSFER    // Legacy (migrado a TRANSFERENCIA)
+}
+
+// Canal de origen de la orden: WEB (checkout online), PRESENCIAL (mesón/local),
+// WHATSAPP, INSTAGRAM o TELEFONO (ventas externas registradas manualmente)
+enum OrderChannel {
+  WEB
+  PRESENCIAL
+  WHATSAPP
+  INSTAGRAM
+  TELEFONO
+  IN_STORE // Legacy (migrado a PRESENCIAL)
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum OrderStatus {
+  RECEIVED
+  COOKING
+  READY
+  ON_WAY
+  DELIVERED
+  CANCELLED
+}
+
+enum DteDocumentType {
+  BOLETA
+  FACTURA
+}
+
+enum DteStatus {
+  PENDING
+  ISSUED
+  FAILED
+  SKIPPED
+}
+
+enum LoyaltyGrantType {
+  BIRTHDAY
+  FREQUENT_CUSTOMER
+}
+
+enum ModifierSelectionType {
+  SINGLE
+  MULTIPLE
+}
+
+enum IntegrationProvider {
+  MERCADOPAGO
+  TRANSBANK
+  GOOGLE_MAPS
+  RESEND_SMTP
+  DTE_SII
+}
+
+enum IntegrationMode {
+  SANDBOX
+  PRODUCTION
+}
+
+enum WebhookProvider {
+  MERCADOPAGO
+  TRANSBANK
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+model Tenant {
+  id                    String                 @id @default(uuid())
+  slug                  String                 @unique
+  name                  String
+  legalName             String?
+  rut                   String?
+  status                TenantStatus           @default(ACTIVE)
+  planCode              String                 @default("BASE")
+  timezone              String                 @default("America/Santiago")
+  currency              String                 @default("CLP")
+  createdAt             DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @db.Timestamptz(3)
+  domains               TenantDomain[]
+  settings              TenantSettings?
+  branches              Branch[]
+  categories            Category[]
+  products              Product[]
+  branchProducts        BranchProduct[]
+  modifierGroups        ModifierGroup[]
+  modifierOptions       ModifierOption[]
+  productModifierGroups ProductModifierGroup[]
+  coupons               Coupon[]
+  orders                Order[]
+  supportTickets        SupportTicket[]
+  auditLogs             AuditLog[]
+  loyaltyGrants         LoyaltyGrant[]
+  addresses             Address[]
+  users                 User[]
+  passwordResetTokens   PasswordResetToken[]
+  integrations          TenantIntegration[]
+  webhookEvents         WebhookEvent[]
+
+  @@index([status])
+}
+
+model TenantDomain {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  domain     String    @unique
+  isPrimary  Boolean   @default(false)
+  sslStatus  String    @default("PENDING")
+  verifiedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, isPrimary])
+}
+
+model TenantSettings {
+  id                     String   @id @default(uuid())
+  tenantId               String   @unique
+  tenant                 Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  logoUrl                String?
+  faviconUrl             String?
+  colorsJson             Json?
+  fontFamily             String?  @default("Inter")
+  isManuallyPaused       Boolean  @default(false)
+  openTime               String   @default("11:30")
+  closeTime              String   @default("23:00")
+  weeklyScheduleJson     Json?
+  deliveryFixedPrice     Int      @default(1500)
+  weatherSurchargeActive Boolean  @default(false)
+  weatherSurchargeAmount Int      @default(500)
+  junaebAcceptedText     String   @default("Sí, aceptamos tarjeta Junaeb (Sodexo/Pluxee, Edenred y Amipass) directamente en el mesón de todos nuestros locales, además de efectivo, tarjetas de débito/crédito y transferencia.")
+  enabledModulesJson     Json?
+  updatedAt              DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model User {
+  id                      String                   @id @default(uuid())
+  tenantId                String
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email                   String
+  googleId                String?                  // Opcional: solo para CLIENT
+  passwordHash            String?                  // Contraseña hasheada con bcrypt (12 rounds)
+  emailVerified           Boolean                  @default(false)
+  emailVerifiedAt         DateTime?                @db.Timestamptz(3)
+  firstName               String
+  lastName                String?
+  phone                   String?
+  rut                     String?
+  gender                  String?
+  birthDate               DateTime?                @db.Timestamptz(3)
+  marketingOptIn          Boolean                  @default(false) // Ley N° 21.719: consentimiento libre, expreso y revocable
+  marketingOptInAt        DateTime?                @db.Timestamptz(3)
+  marketingOptOutAt       DateTime?                @db.Timestamptz(3)
+  privacyConsentVersion   String?
+  deletedAt               DateTime?                @db.Timestamptz(3)
+  role                    Role                     @default(CLIENT)
+  branchId                String?                  // Obligatorio para BRANCH_ADMIN, STAFF y KDS_OPERATOR; null para TENANT_ADMIN y PLATFORM_ADMIN
+  branch                  Branch?                  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  isActive                Boolean                  @default(true) // Permite suspender un usuario sin borrar historial
+  failedLoginAttempts     Int                      @default(0)
+  lockedUntil             DateTime?                @db.Timestamptz(3)
+  tokenVersion            Int                      @default(0)
+  mustChangePassword      Boolean                  @default(false) // M8.1: contraseña temporal de aprovisionamiento; fuerza cambio en el primer ingreso
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  addresses               Address[]
+  orders                  Order[]
+  supportTickets          SupportTicket[]
+  userCoupons             UserCoupon[]
+  auditLogs               AuditLog[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  loyaltyGrants           LoyaltyGrant[]           @relation("LoyaltyGrantRecipient")
+  approvedLoyaltyGrants   LoyaltyGrant[]           @relation("LoyaltyGrantApprover")
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, googleId])
+  @@index([tenantId])
+  @@index([tenantId, role])
+  @@index([branchId])
+  @@index([role])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@index([expiresAt])
+}
+
+model Address {
+  id               String   @id @default(uuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label            String   @default("Casa")
+  streetAndNumber  String
+  apartmentOrFloor String?
+  deliveryNotes    String?
+  lat              Float?
+  lng              Float?
+  isDefault        Boolean  @default(false)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@index([userId])
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  slug      String
+  sortOrder Int       @default(0)
+  products  Product[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+}
+
+model Product {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  tenant              Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categoryId          String
+  category            Category               @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name                String
+  description         String
+  price               Int                    // Precio base global en CLP
+  imageUrl            String
+  isFeaturedSlide     Boolean                @default(false)
+  isAvailable         Boolean                @default(true)
+  allowIngredientSwap Boolean                @default(true)
+  optionsJson         Json?                  // { discountBadge, oldPrice, fillings: [], addons: [] }
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  orderItems          OrderItem[]
+  branchProducts      BranchProduct[]
+  modifierGroups      ProductModifierGroup[]
+
+  @@index([tenantId])
+  @@index([tenantId, categoryId])
+  @@index([categoryId])
+}
+
+model BranchProduct {
+  id          String  @id @default(uuid())
+  tenantId    String
+  tenant      Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId    String
+  productId   String
+  isAvailable Boolean @default(true)  // Stock local en esa sucursal
+  customPrice Int?                    // Si es null, usa Product.price; si tiene valor, usa este precio local
+  isPaused    Boolean @default(false) // Para pausar promociones específicas en un local
+  branch      Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product     Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, branchId, productId])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+  @@index([branchId])
+  @@index([productId])
+}
+
+model ModifierGroup {
+  id            String                 @id @default(uuid())
+  tenantId      String
+  tenant        Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name          String
+  selectionType ModifierSelectionType  @default(SINGLE)
+  minSelect     Int                    @default(0)
+  maxSelect     Int                    @default(1)
+  sortOrder     Int                    @default(0)
+  createdAt     DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime               @updatedAt @db.Timestamptz(3)
+  options       ModifierOption[]
+  productGroups ProductModifierGroup[]
+
+  @@index([tenantId])
+  @@index([tenantId, sortOrder])
+}
+
+model ModifierOption {
+  id          String        @id @default(uuid())
+  tenantId    String
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  groupId     String
+  group       ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  priceDelta  Int           @default(0)
+  isAvailable Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, groupId])
+  @@index([groupId])
+}
+
+model ProductModifierGroup {
+  id        String        @id @default(uuid())
+  tenantId  String
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@unique([tenantId, productId, groupId])
+  @@index([tenantId])
+  @@index([tenantId, productId])
+  @@index([tenantId, groupId])
+  @@index([productId])
+  @@index([groupId])
+}
+
+model Coupon {
+  id             String         @id @default(uuid())
+  tenantId       String
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code           String
+  description    String?
+  discountType   DiscountType   @default(PERCENT)
+  discountValue  Int
+  minOrderAmount Int?           // AUD-28: monto mínimo de compra en CLP para aplicar el cupón
+  assignedUserId String?        // Si tiene valor, el cupón es personal e intransferible para ese cliente
+  maxUses        Int?           // Tope global de canjes (pagados o reservados en PENDING). null = sin límite
+  isActive       Boolean        @default(true)
+  expiresAt      DateTime?      @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  userCoupons    UserCoupon[]
+  loyaltyGrants  LoyaltyGrant[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([assignedUserId])
+}
+
+model UserCoupon {
+  id         String   @id @default(uuid())
+  userId     String
+  couponId   String
+  isUsed     Boolean  @default(false)
+  redeemedAt DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon     Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, couponId])
+  @@index([couponId])
+}
+
+model Order {
+  id                  String          @id @default(uuid())
+  tenantId            String
+  tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderNumber         Int             // M5.1: correlativo por tenant asignado por allocateOrderNumber (sin DEFAULT global)
+  userId              String?
+  user                User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  branchId            String?
+  branch              Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  channel             OrderChannel    @default(WEB) // WEB = checkout online | PRESENCIAL/WHATSAPP/INSTAGRAM/TELEFONO = registro manual
+  registeredBy        String?         // Email del admin autenticado que registró la venta externa
+  registeredByName    String?         // Nombre del responsable del registro (operador del turno)
+  registeredByRut     String?         // RUT del responsable del registro (XX.XXX.XXX-X)
+  deliveryType        DeliveryType    @default(DELIVERY)
+  deliveryFee         Int             @default(1500)
+  addressSnapshotJson Json?
+  subtotal            Int
+  discountTotal       Int             @default(0)
+  totalAmount         Int
+  couponCode          String?
+  paymentMethod       PaymentMethod
+  paymentStatus       PaymentStatus   @default(PENDING)
+  orderStatus         OrderStatus     @default(RECEIVED)
+  externalReference   String?
+  customerNotes       String?
+  dteType             DteDocumentType @default(BOLETA)
+  dteStatus           DteStatus       @default(PENDING)
+  dteFolio            Int?
+  dteToken            String?
+  dteEnvironment      String?
+  dteBillingJson      Json?
+  dteProvider         String?
+  dtePdfStorageKey    String?
+  dteXmlStorageKey    String?
+  dteIssuedAt         DateTime?       @db.Timestamptz(3)
+  dteError            String?
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  paidAt              DateTime?       @db.Timestamptz(3)
+  readyAt             DateTime?       @db.Timestamptz(3)
+  deliveredAt         DateTime?       @db.Timestamptz(3)
+  version             Int             @default(1) // AUD-16: Optimistic Locking para transiciones Kanban
+  items               OrderItem[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId])
+  @@index([tenantId, branchId, paymentStatus, orderStatus, createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([branchId])
+  @@index([createdAt])
+  @@index([externalReference])
+  @@index([branchId, paymentStatus, orderStatus, createdAt(sort: Desc)])
+  @@index([paymentStatus, orderStatus, createdAt(sort: Desc)])
+  @@index([userId, couponCode])
+}
+
+model OrderItem {
+  id                 String  @id @default(uuid())
+  orderId            String
+  order              Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productName        String
+  unitPrice          Int
+  quantity           Int
+  customizationsJson Json?
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Branch {
+  id                   String          @id @default(uuid())
+  tenantId             String
+  tenant               Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name                 String
+  address              String
+  commune              String
+  phone                String
+  whatsapp             String
+  scheduleText         String
+  weeklyAvailability   String          @default("Lunes a Domingo")
+  mapsUrl              String
+  lat                  Float?
+  lng                  Float?
+  deliveryBaseFee      Int             @default(1500)
+  deliveryBaseRadiusKm Float           @default(3.0)
+  deliveryExtraPerKm   Int             @default(400)
+  deliveryMaxRadiusKm  Float           @default(12.0)
+  isOpen               Boolean         @default(true)
+  mpAccessToken        String?         // Opcional: credencial Mercado Pago específica por local
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  orders               Order[]
+  supportTickets       SupportTicket[]
+  branchProducts       BranchProduct[]
+  users                User[]
+  auditLogs            AuditLog[]
+  loyaltyGrants        LoyaltyGrant[]
+  integrations         TenantIntegration[]
+
+  @@index([tenantId])
+}
+
+model SupportTicket {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reason      String
+  branchId    String?
+  branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  firstName   String
+  lastName    String?
+  phone       String
+  email       String
+  orderOrigin String
+  message     String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, createdAt])
+  @@index([userId])
+  @@index([branchId])
+  @@index([createdAt])
+  @@index([branchId, createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branchId  String?  // Null si fue acción global del SuperAdmin
+  branch    Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  action    String   // Ej: "PAUSE_STORE", "TOGGLE_STOCK", "RESET_PASSWORD", "UPDATE_PRICE", "CREATE_USER"
+  details   String   // Ej: "Pichilemu pausó ventas manualmente" o "Agotado: Sushi Burger Salmón"
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([branchId])
+  @@index([createdAt])
+  @@index([branchId, createdAt(sort: Desc)])
+}
+
+model LoyaltyGrant {
+  id                String           @id @default(uuid())
+  tenantId          String
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User             @relation("LoyaltyGrantRecipient", fields: [userId], references: [id], onDelete: Restrict)
+  approvedByAdminId String?
+  approvedByAdmin   User?            @relation("LoyaltyGrantApprover", fields: [approvedByAdminId], references: [id], onDelete: SetNull)
+  branchId          String?
+  branch            Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  grantType         LoyaltyGrantType
+  periodKey         String
+  couponId          String?
+  coupon            Coupon?          @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponCode        String
+  discountType      DiscountType
+  discountValue     Int
+  expiresAt         DateTime?        @db.Timestamptz(3)
+  adminNote         String?
+  emailSent         Boolean          @default(false)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, grantType, periodKey])
+  @@index([userId])
+  @@index([branchId])
+  @@index([approvedByAdminId])
+  @@index([couponId])
+  @@index([grantType, periodKey])
+  @@index([createdAt])
+}
+
+model TenantIntegration {
+  id               String              @id @default(uuid())
+  tenantId         String
+  tenant           Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId         String?
+  branch           Branch?             @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  provider         IntegrationProvider
+  mode             IntegrationMode     @default(SANDBOX)
+  configPublicJson Json?
+  secretsEncrypted String?
+  isActive         Boolean             @default(true)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@unique([tenantId, branchId, provider])
+  @@index([tenantId])
+  @@index([tenantId, provider, isActive])
+  @@index([branchId])
+}
+
+model WebhookEvent {
+  id              String             @id @default(uuid())
+  tenantId        String
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider        WebhookProvider
+  externalEventId String
+  eventType       String
+  payloadHash     String
+  status          WebhookEventStatus @default(RECEIVED)
+  processedAt     DateTime?          @db.Timestamptz(3)
+  errorMessage    String?
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@unique([tenantId, provider, externalEventId])
+  @@index([tenantId])
+  @@index([tenantId, provider, status])
+  @@index([createdAt])
+}

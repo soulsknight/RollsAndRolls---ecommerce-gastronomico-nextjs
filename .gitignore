@@ -1,0 +1,26 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+dist/
+coverage/
+*.log
+
+# QA Plans, Reports y artefactos temporales de pruebas
+QA_PLAN.md
+QA_REPORT.md
+qa-screenshots/
+.qa-screenshots/
+qa-reports/
+playwright-report/
+test-results/
+*.qa.png
+
+# Carpetas generadas por otros agentes / prisma skills sync
+.claude/
+.cursor/
+.devin/
+.agents/
+GEMINI.md
+skills-lock.json
